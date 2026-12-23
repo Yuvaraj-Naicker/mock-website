@@ -1,0 +1,70 @@
+services:
+  db-init:
+    build: .
+    command: python shared/db.py
+    volumes:
+      - ./shared:/app/shared:rw
+    restart: "no"
+
+  udyam:
+    build: .
+    command: uvicorn udyam_portal.app:app --host 0.0.0.0 --port 8101
+    ports: ["127.0.0.1:8101:8101"]
+    volumes:
+      - ./shared:/app/shared:rw
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  jansamarth:
+    build: .
+    command: uvicorn jansamarth_portal.app:app --host 0.0.0.0 --port 8102
+    ports: ["127.0.0.1:8102:8102"]
+    volumes:
+      - ./shared:/app/shared:rw
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  digilocker:
+    build: .
+    command: uvicorn digilocker_portal.app:app --host 0.0.0.0 --port 8103
+    ports: ["127.0.0.1:8103:8103"]
+    volumes:
+      - ./shared:/app/shared:rw
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  gst:
+    build: .
+    command: uvicorn gst_portal.app:app --host 0.0.0.0 --port 8104
+    ports: ["127.0.0.1:8104:8104"]
+    volumes:
+      - ./shared:/app/shared:rw
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  itr:
+    build: .
+    command: uvicorn itr_portal.app:app --host 0.0.0.0 --port 8105
+    ports: ["127.0.0.1:8105:8105"]
+    volumes:
+      - ./shared:/app/shared:rw
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  cibil:
+    build: .
+    command: uvicorn cibil_portal.app:app --host 0.0.0.0 --port 8106
+    ports: ["127.0.0.1:8106:8106"]
+    volumes:
+      - ./shared:/app/shared:rw
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  bank:
+    build: .
+    command: uvicorn bank_portal.app:app --host 0.0.0.0 --port 8107
+    ports: ["127.0.0.1:8107:8107"]
+    volumes:
+      - ./shared:/app/shared:rw
+    depends_on:
+      db-init: { condition: service_completed_successfully }
