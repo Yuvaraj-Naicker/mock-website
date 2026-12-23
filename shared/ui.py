@@ -230,6 +230,8 @@ SHELL_TEMPLATE = env.from_string("""<!doctype html>
 
 <script>
 const ENDPOINTS = {{ endpoints_json|safe }};
+const APP_BASE = window.location.pathname.endsWith('/') ? window.location.pathname : window.location.pathname + '/';
+function appUrl(path){ return APP_BASE + String(path).replace(/^\/+/, ''); }
 function switchTab(name){
   ['view','keys','play'].forEach(t=>{
     document.getElementById('tab-'+t).classList.toggle('hidden', t!==name);
@@ -253,7 +255,7 @@ async function generateKey(){
   const label = document.getElementById('key-label').value.trim();
   const scope = document.getElementById('key-scope').value;
   try{
-    const res = await fetch('/ui/keys', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({label, scope})});
+    const res = await fetch(appUrl('ui/keys'), {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({label, scope})});
     const data = await res.json();
     if(!res.ok) throw new Error(data.detail || 'Failed to create key');
     document.getElementById('new-key-value').textContent = data.api_key;
@@ -264,7 +266,7 @@ async function generateKey(){
   }
 }
 async function revokeKey(id){
-  await fetch('/ui/keys/' + encodeURIComponent(id), {method:'DELETE'});
+  await fetch(appUrl('ui/keys/' + encodeURIComponent(id)), {method:'DELETE'});
   loadKeys();
 }
 function cell(text, mono){
@@ -276,7 +278,7 @@ function cell(text, mono){
 async function loadKeys(){
   const tb = document.getElementById('keys-tbody');
   tb.replaceChildren();
-  const res = await fetch('/ui/keys');
+  const res = await fetch(appUrl('ui/keys'));
   const data = await res.json();
   data.keys.forEach(k=>{
     const tr = document.createElement('tr');
@@ -325,7 +327,7 @@ function syncPg(){
 function updateSnippets(){
   const ep = ENDPOINTS[Number(document.getElementById('pg-endpoint').value)];
   const key = document.getElementById('pg-key').value || 'YOUR_API_KEY';
-  const url = window.location.origin + ep.path;
+  const url = window.location.origin + appUrl(ep.path);
   if(ep.method === 'POST'){
     const body = document.getElementById('pg-body').value.replace(/'/g, "");
     document.getElementById('pg-curl').textContent = `curl -X POST "${url}" -H "X-API-Key: ${key}" -H "Content-Type: application/json" -d '${body}'`;
@@ -348,7 +350,7 @@ async function sendPg(){
   }
   updateSnippets();
   try{
-    const res = await fetch(ep.path, opts);
+    const res = await fetch(appUrl(ep.path), opts);
     const txt = await res.text();
     st.textContent = 'HTTP ' + res.status;
     st.style.color = res.ok ? '#166534' : '#b91c1c';
