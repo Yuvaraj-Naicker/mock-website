@@ -82,7 +82,7 @@ async function approveConsent(pan){
   const el = document.getElementById('consent-feedback');
   const key = (document.getElementById('pg-key') && document.getElementById('pg-key').value.trim()) || 'err404_dev_2026';
   try{
-    const res = await fetch('/api/v1/oauth/consent', {
+    const res = await fetch(new URL('api/v1/oauth/consent', window.location.href), {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-API-Key': key},
       body: JSON.stringify({pan, requester: 'MSME-Loan-Orchestrator', scopes: ['PANCR','ADHAR','UDYAM','GSTREG','BANKSTMT']})

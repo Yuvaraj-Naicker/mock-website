@@ -111,10 +111,10 @@ SHELL_TEMPLATE = env.from_string("""<!doctype html>
 </head>
 <body>
 <div class="mock-banner">
-  <div><span class="mock-tag">LOCAL MOCK SANDBOX</span> 127.0.0.1:{{ portal.port }} &middot; Team Error 404 Synthetic Dataset &middot; Not an official government or bureau website</div>
+  <div><span class="mock-tag">LOCAL MOCK SANDBOX</span> <span id="portal-origin">127.0.0.1:{{ portal.port }}</span> &middot; Team Error 404 Synthetic Dataset &middot; Not an official government or bureau website</div>
   <div class="portal-switcher">
     {% for p in all_portals %}
-      <a href="http://127.0.0.1:{{ p.port }}/" class="{{ 'curr' if p.id == portal.id else '' }}">{{ p.short }} :{{ p.port }}</a>
+      <a href="http://127.0.0.1:{{ p.port }}/" data-portal-id="{{ p.id }}" data-port="{{ p.port }}" data-short="{{ p.short }}" class="{{ 'curr' if p.id == portal.id else '' }}">{{ p.short }} :{{ p.port }}</a>
     {% endfor %}
   </div>
 </div>
@@ -125,7 +125,7 @@ SHELL_TEMPLATE = env.from_string("""<!doctype html>
       <div class="brand-badge">{{ portal.code }}</div>
       <div>
         <h1>{{ portal.name }} <span style="font-size:13px;font-weight:500;opacity:.85">(Mock)</span></h1>
-        <p>{{ subtitle }} &middot; <a class="docs-link" href="/docs" target="_blank">Swagger /docs</a></p>
+        <p>{{ subtitle }} &middot; <a class="docs-link" href="docs" target="_blank">Swagger /docs</a></p>
       </div>
     </div>
     <div class="tabs">
@@ -230,8 +230,21 @@ SHELL_TEMPLATE = env.from_string("""<!doctype html>
 
 <script>
 const ENDPOINTS = {{ endpoints_json|safe }};
+const PORTAL_ID = "{{ portal.id }}";
 const APP_BASE = window.location.pathname.endsWith('/') ? window.location.pathname : window.location.pathname + '/';
 function appUrl(path){ return APP_BASE + String(path).replace(/^\/+/, ''); }
+const pathSegments = window.location.pathname.split('/').filter(Boolean);
+const portalSegmentIndex = pathSegments.indexOf(PORTAL_ID);
+const isGatewayMounted = portalSegmentIndex >= 0;
+const gatewayBase = isGatewayMounted && portalSegmentIndex > 0
+  ? '/' + pathSegments.slice(0, portalSegmentIndex).join('/')
+  : '';
+if(isGatewayMounted) document.getElementById('portal-origin').textContent = 'Hosted gateway';
+document.querySelectorAll('.portal-switcher a').forEach(link=>{
+  const suffix = isGatewayMounted ? `/${link.dataset.portalId}/` : `http://127.0.0.1:${link.dataset.port}/`;
+  link.href = isGatewayMounted ? gatewayBase + suffix : suffix;
+  link.textContent = link.dataset.short + (isGatewayMounted ? '' : ' :' + link.dataset.port);
+});
 function switchTab(name){
   ['view','keys','play'].forEach(t=>{
     document.getElementById('tab-'+t).classList.toggle('hidden', t!==name);
@@ -369,7 +382,7 @@ initPg();
 
 def render_shell(portal_id: str, subtitle: str, applicants: list[dict], selected: dict, body_html: str, endpoints: list[dict]) -> str:
     portal = next(p for p in PORTAL_REGISTRY if p["id"] == portal_id)
-    app_links = [{**a, "href": f"/?pan={a['pan']}"} for a in applicants]
+    app_links = [{**a, "href": f"?pan={a['pan']}"} for a in applicants]
     return SHELL_TEMPLATE.render(
         portal=portal,
         all_portals=PORTAL_REGISTRY,
