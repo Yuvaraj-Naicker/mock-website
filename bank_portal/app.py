@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, StreamingResponse
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
+from bank_portal.evidence import get_evidence
 from shared.auth import build_key_admin_router, make_auth_dependency
 from shared.db import fetch_all_records, fetch_applicants, fetch_meta, fetch_record
 from shared.ui import env, render_shell
@@ -16,7 +17,60 @@ app = FastAPI(title="Demo Bank of India — Statement Viewer (Mock)", version="5
 app.include_router(build_key_admin_router(PORTAL_ID))
 require_key = make_auth_dependency(PORTAL_ID)
 
+app.add_api_route("/api/v1/bank/{identifier}/evidence/{view}", get_evidence, methods=["GET"])
+
 BODY = env.from_string("""
+<div class="card">
+  <h3>Underwriting evidence · Synthetic preview</h3>
+  <p>Review unresolved records before exporting a sample forecast. These files cannot verify a loan application.</p>
+  <label>Forecast term <select id="evidence-term">
+    {% for term in [24,36,48,60] %}<option value="{{ term }}" {% if term == 36 %}selected{% endif %}>{{ term }} months</option>{% endfor %}
+  </select></label>
+  <label>All-portal key <input type="password" id="evidence-key" autocomplete="off"></label>
+  <button type="button" onclick="openEvidence('review')">Review gaps</button>
+  <button type="button" onclick="openEvidence('supplement')">Download sample JSON</button>
+  <div id="evidence-summary" style="margin-top:12px;white-space:pre-line"></div>
+  <pre id="evidence-result" role="status" style="max-height:320px;overflow:auto;white-space:pre-wrap"></pre>
+</div>
+<script>
+async function openEvidence(view) {
+  const output = document.getElementById('evidence-result');
+  const summary = document.getElementById('evidence-summary');
+  summary.textContent = '';
+  const key = document.getElementById('evidence-key').value.trim();
+  const term = document.getElementById('evidence-term').value;
+  if (!key) { output.textContent = 'Enter an all-portal demo key.'; return; }
+  output.textContent = 'Loading…';
+  try {
+    const path = 'api/v1/bank/{{ rec.pan }}/evidence/' + view + '?months=' + term;
+    const res = await fetch(appUrl(path), {headers: {'X-API-Key':key},cache:'no-store'});
+    const data = await res.json();
+    if (!res.ok) { output.textContent = JSON.stringify(data.detail); return; }
+    if (view === 'review') {
+      const lines = [
+        data.project_id + ' · ' + data.as_of,
+        'GST ' + data.gst_status + ' · ' + data.filing_exceptions.length + ' filing exceptions',
+        'Unverified documents · ' + (data.unverified_documents.join(', ') || 'None recorded'),
+        'Bank flags · ' + data.flagged_ids.length + '    Zero-value events · ' + data.zero_event_ids.length,
+        'Bureau · ' + data.max_dpd + ' days overdue · ' + data.settlements + ' settlements',
+        'Facility balances · ' + (data.facility_conflict ? 'Reconciliation required' : 'Matching totals by facility size'),
+        'Independent confirmations requested · ' + data.confirmation_requests.length
+      ];
+      if (data.venture) lines.push('Venture · ' + data.venture.required.join(', '));
+      if (data.unscheduled_facilities.length) lines.push('Missing schedules · ' + data.unscheduled_facilities.join(', '));
+      summary.textContent = lines.join(String.fromCharCode(10));
+      output.textContent = JSON.stringify(data,null,2);
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+    link.download = data.project_id + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    output.textContent = 'Downloaded ' + link.download + ' · illustrative data only';
+  } catch { output.textContent = 'Evidence unavailable. Check the connection and try again.'; }
+}
+</script>
 <div class="card">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
     <div>
@@ -310,6 +364,8 @@ def home(pan: str = "ZZZPY0001A"):
         if "BALANCE_CONTRADICTION" in dq:
             bal_contra_count += 1
     endpoints = [
+        {"method": "GET", "path": f"/api/v1/bank/{selected['pan']}/evidence/review", "desc": "Evidence gaps (all-portal key)"},
+        {"method": "GET", "path": f"/api/v1/bank/{selected['pan']}/evidence/supplement", "desc": "Sample supplement (all-portal key)"},
         {"method": "GET", "path": "/api/v1/health", "desc": "Public health check"},
         {"method": "GET", "path": "/api/v1/bank", "desc": "All 5 account summaries (compact)"},
         {"method": "GET", "path": f"/api/v1/bank/{selected['pan']}/summary", "desc": "6M summary & monthly cashflows"},
