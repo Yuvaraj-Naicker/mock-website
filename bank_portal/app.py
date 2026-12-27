@@ -29,6 +29,12 @@ BODY = env.from_string("""
   <label>All-portal key <input type="password" id="evidence-key" autocomplete="off"></label>
   <button type="button" onclick="openEvidence('review')">Review gaps</button>
   <button type="button" onclick="openEvidence('supplement')">Download sample JSON</button>
+  {% if rec.pan in ['ZZZPM0002A', 'ZZZPS0004A'] %}
+  <hr>
+  <h3>New business · Pilot Works {{ 2 if rec.pan == 'ZZZPM0002A' else 4 }}</h3>
+  <p>Compare monthly purchase orders with simulated buyer confirmations. This 36-month exercise is independent of the historical account and cannot approve a loan.</p>
+  <button type="button" onclick="openEvidence('venture')">View new business dataset</button>
+  {% endif %}
   <div id="evidence-summary" style="margin-top:12px;white-space:pre-line"></div>
   <pre id="evidence-result" role="status" style="max-height:320px;overflow:auto;white-space:pre-wrap"></pre>
 </div>
@@ -38,7 +44,7 @@ async function openEvidence(view) {
   const summary = document.getElementById('evidence-summary');
   summary.textContent = '';
   const key = document.getElementById('evidence-key').value.trim();
-  const term = document.getElementById('evidence-term').value;
+  const term = view === 'venture' ? '36' : document.getElementById('evidence-term').value;
   if (!key) { output.textContent = 'Enter an all-portal demo key.'; return; }
   output.textContent = 'Loading…';
   try {
@@ -46,6 +52,17 @@ async function openEvidence(view) {
     const res = await fetch(appUrl(path), {headers: {'X-API-Key':key},cache:'no-store'});
     const data = await res.json();
     if (!res.ok) { output.textContent = JSON.stringify(data.detail); return; }
+    if (view === 'venture') {
+      const inr = n => '₹' + n.toLocaleString('en-IN');
+      summary.textContent = [
+        data.business + ' · ' + (data.scenario === 'clean' ? 'Clean sample' : 'Simulated fraud · inflated order'),
+        'Declared ' + inr(data.monthly_sales_inr) + ' · Confirmed ' + inr(data.confirmed_inr) + ' · Difference ' + inr(data.unconfirmed_inr),
+        ...data.monthly_orders.map(o => o.reference + ' · ' + o.buyer + ' · ' + inr(o.declared_inr) + ' claimed / ' + inr(o.confirmed_inr) + ' confirmed'),
+        'Linked account flags · ' + data.linked_history.flagged_ids.length
+      ].join(String.fromCharCode(10));
+      output.textContent = JSON.stringify(data,null,2);
+      return;
+    }
     if (view === 'review') {
       const lines = [
         data.project_id + ' · ' + data.as_of,

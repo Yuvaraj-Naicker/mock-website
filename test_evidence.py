@@ -30,6 +30,21 @@ class EvidenceTests(unittest.TestCase):
         self.addCleanup(self.client.close)
         self.headers = {"X-API-Key": db.create_api_key("test", "all")["api_key"]}
 
+    def test_venture(self):
+        for pan, gap, total in [("ZZZPM0002A", 0, 285000), ("ZZZPS0004A", 100000, 535000)]:
+            path = f"/bank/api/v1/bank/{pan}/evidence/venture"
+            self.assertEqual(self.client.get(path).status_code, 401)
+            result = self.client.get(path, headers=self.headers)
+            self.assertEqual(result.status_code, 200)
+            row = result.json()
+            self.assertEqual(row["monthly_sales_inr"], total)
+            self.assertEqual(row["confirmed_inr"], total - gap)
+            self.assertEqual(row["disputed_orders"], ["PO-04-B"] if gap else [])
+            self.assertEqual(bool(row["linked_history"]["flagged_ids"]), bool(gap))
+            self.assertEqual(row["project_cost_inr"], row["requested_inr"] + row["own_contribution_inr"])
+            self.assertEqual(self.client.get(path+"?months=24",headers=self.headers).status_code,422)
+        self.assertEqual(self.client.get("/bank/api/v1/bank/ZZZPY0001A/evidence/venture",headers=self.headers).status_code,404)
+
     def test_access(self):
         url = "/bank/api/v1/bank/ZZZPY0001A/evidence/supplement"
         self.assertEqual(self.client.get(url).status_code, 401)
@@ -53,6 +68,7 @@ class EvidenceTests(unittest.TestCase):
             original = self.client.get(url, headers=self.headers).json()
             page = self.client.get("/bank/", params={"pan": pan})
             self.assertIn("Review gaps", page.text)
+            self.assertEqual("View new business dataset" in page.text, pan in ("ZZZPM0002A", "ZZZPS0004A"))
             review = self.client.get(
                 url + "/evidence/review", headers=self.headers
             ).json()

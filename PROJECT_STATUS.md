@@ -1,5 +1,9 @@
 # Mock website status
 
+## New business orders
+
+Added venture-orders-v1 for projects 002 and 004, an all-scope evidence API and a bank dashboard comparison. The original seed and existing evidence responses remain unchanged. Three temporary-database test cases cover access, business scope, buyer confirmation differences and dashboard availability. No production data or lending decisions.
+
 ## Phase 15 evidence preview
 
 The bank dashboard and API expose sample financial schedules and outstanding evidence requests for all five synthetic subjects. See README.md for paths and fixture assumptions. Existing portal responses and SQLite seed data are unchanged.

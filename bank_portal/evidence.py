@@ -316,9 +316,65 @@ def review(p, data, gaps, bank, bureau, gst, locker):
     }
 
 
+class Order(BaseModel):
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    reference: str
+    buyer: str
+    declared_inr: int
+    confirmed_inr: int
+    confirmation_id: str
+
+
+# Fictional monthly purchase orders, separate from prior enterprise receipts.
+ORDERS = {
+    2: (
+        Order(reference="PO-02-A", buyer="Sample Weavers", declared_inr=165000,
+              confirmed_inr=165000, confirmation_id="CONF-02-A"),
+        Order(reference="PO-02-B", buyer="Sample Fabrics", declared_inr=120000,
+              confirmed_inr=120000, confirmation_id="CONF-02-B"),
+    ),
+    4: (
+        Order(reference="PO-04-A", buyer="Sample Motors", declared_inr=335000,
+              confirmed_inr=335000, confirmation_id="CONF-04-A"),
+        Order(reference="PO-04-B", buyer="Sample Drives", declared_inr=200000,
+              confirmed_inr=100000, confirmation_id="CONF-04-B"),
+    ),
+}
+
+
+def venture_sample(project: Project, observations: dict) -> dict:
+    n = project.number
+    if n not in ORDERS:
+        raise HTTPException(404, "Select a new business project.")
+    orders = ORDERS[n]
+    declared = sum(o.declared_inr for o in orders)
+    confirmed = sum(o.confirmed_inr for o in orders)
+    return {
+        "synthetic": True,
+        "dataset": "venture-orders-v1",
+        "ref": f"SYN-R-{n:03d}",
+        "business": f"Pilot Works {n}",
+        "scenario": "clean" if n == 2 else "simulated_order_inflation",
+        "as_of": CUTOFF,
+        "equipment": project.equipment,
+        "term_months": 36,
+        "project_cost_inr": 1000000 * n,
+        "own_contribution_inr": 200000 * n,
+        "requested_inr": 800000 * n,
+        "monthly_sales_inr": declared,
+        "monthly_expenses_inr": project.forecast_costs,
+        "monthly_orders": [o.model_dump() for o in orders],
+        "confirmed_inr": confirmed,
+        "unconfirmed_inr": declared - confirmed,
+        "disputed_orders": [o.reference for o in orders if o.declared_inr != o.confirmed_inr],
+        "linked_history": {k: observations[k] for k in
+                           ("flagged_ids", "facility_conflict", "max_dpd", "settlements")},
+    }
+
+
 def get_evidence(
     identifier: str,
-    view: Literal["review", "supplement"],
+    view: Literal["review", "supplement", "venture"],
     response: Response,
     key: Annotated[dict, Depends(make_auth_dependency("bank"))],
     months: int = 36,
@@ -340,6 +396,10 @@ def get_evidence(
         raise HTTPException(409, "Source scope or cutoff mismatch")
     data, gaps = package(project, records[1]["accounts"], months)
     response.headers["Cache-Control"] = "no-store"
+    if view == "venture":
+        if months != 36:
+            raise HTTPException(422, "The venture dataset covers 36 months.")
+        return venture_sample(project, review(project, data, gaps, *records))
     if view == "review":
         return review(project, data, gaps, *records)
     response.headers["Content-Disposition"] = (

@@ -63,3 +63,14 @@ These examples use a 22 December 2026 cutoff and an illustrative validity date o
 **Do not pin these samples as independent evidence.** The examples do not establish actual payments, income, ownership, orders, or independent counterparty relationships. The review view lists recent movements requiring separate confirmation. No recent transfers are automatically certified. The desk still needs reviewed source documents and its existing issuer-controlled import. Nothing here changes application status, approves a loan, or edits the original seed.
 
 Run `python -m unittest -v test_evidence` from the repository root after installing the existing requirements. Tests use a temporary SQLite database.
+
+## Synthetic new business orders
+
+Choose Mohanapriya or Sathiya in the bank dashboard, enter the all-portal demo key and select **View new business dataset**. The authenticated gateway route is `GET /bank/api/v1/bank/{pan}/evidence/venture`. The sample term is fixed at 36 months.
+
+| Project | Test label | Monthly order claims | Buyer confirmations | Difference |
+|---|---|---:|---:|---:|
+| Pilot Works 2 | Clean | ₹2,85,000 | ₹2,85,000 | ₹0 |
+| Pilot Works 4 | Simulated order inflation | ₹5,35,000 | ₹4,35,000 | ₹1,00,000 |
+
+Compare PO-04-B with CONF-04-B. The synthetic buyer confirms ₹1 lakh against a ₹2 lakh declaration. These labels apply only to fictional purchase orders. Prior bank activity stays separate. These are editable test inputs for the desk, independent of the historical supplement preview. Never use the sample as verified evidence or a decision.
